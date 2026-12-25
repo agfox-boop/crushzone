@@ -45,7 +45,7 @@ small{opacity:.8}.tabs{display:flex;gap:8px}.tabs button{flex:1}
 <script>
 const URL_SB='https://evjeuuhnggklgbsxltsc.supabase.co';
 const KEY='sb_publishable_aNSfN8kJ6uN-DCH8rvQzzQ_7mysyWjU';
-const H={'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json'};
+const H={'apikey':KEY,'Content-Type':'application/json'};
 let me=JSON.parse(localStorage.getItem('cz_me')||'null'),chatWith=null,rec=null,chunks=[];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -53,7 +53,7 @@ function st(t){$('status').innerHTML='<div class="card">'+esc(t)+'</div>'}
 function show(id){['perfil','perfis','chat','admin'].forEach(x=>$(x).style.display=x==id?'block':'none')}
 async function api(p,o={}){let r=await fetch(URL_SB+p,{...o,headers:{...H,...(o.headers||{})}});let t=await r.text();if(!r.ok)throw new Error(t);return t?JSON.parse(t):null}
 async function compress(file,max=800,q=.72){let url=URL.createObjectURL(file),img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url});let s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);return await new Promise(r=>c.toBlob(r,'image/jpeg',q))}
-async function upload(blob,ext){let name=Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+ext;let r=await fetch(URL_SB+'/storage/v1/object/fotos/'+name,{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':blob.type},body:blob});if(!r.ok)throw new Error(await r.text());return URL_SB+'/storage/v1/object/public/fotos/'+name}
+async function upload(blob,ext){let name=Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+ext;let r=await fetch(URL_SB+'/storage/v1/object/fotos/'+name,{method:'POST',headers:{'apikey':KEY,'Content-Type':blob.type},body:blob});if(!r.ok)throw new Error(await r.text());return URL_SB+'/storage/v1/object/public/fotos/'+name}
 $('foto').onchange=e=>{let f=e.target.files[0];if(f){$('preview').src=URL.createObjectURL(f);$('preview').style.display='block'}};
 function preencher(){if(!me)return;$('telefone').value=me.telefone;$('apelido').value=me.apelido;$('sexo').value=me.sexo;$('idade').value=me.idade;$('provincia').value=me.provincia;$('bairro').value=me.bairro||'';$('procura').value=me.procura;$('bio').value=me.bio||'';if(me.foto_url){$('preview').src=me.foto_url;$('preview').style.display='block'}}
 async function entrar(){try{let tel=$('telefone').value.trim(),pin=$('pin').value.trim();if(!/^\d{4}$/.test(pin))throw new Error('PIN tem 4 dígitos');let d=await api('/rest/v1/rpc/entrar',{method:'POST',body:JSON.stringify({p_telefone:tel,p_pin:pin})});if(!d||!d.length)throw new Error('Número ou PIN errado');me=d[0];localStorage.setItem('cz_me',JSON.stringify(me));preencher();st('✅ Bem-vindo '+me.apelido+'. Passe até '+new Date(me.passe_expira_em).toLocaleString())}catch(e){st('Erro: '+e.message)}}
