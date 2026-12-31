@@ -31,6 +31,7 @@ h1{font-size:46px;line-height:1.02;font-weight:900;margin:18px 0}
 .msg{background:#2b2747;padding:9px 12px;border-radius:14px;margin:6px 40px 6px 0;overflow-wrap:anywhere}
 .eu{background:#b3264a;margin:6px 0 6px 40px}
 .msg img{max-width:100%;border-radius:10px}.msg audio{max-width:100%}
+.av{width:64px;height:64px;border-radius:50%;object-fit:cover;flex:none;margin-right:8px}.av.grande{width:100%;height:auto;border-radius:12px}
 #box{height:52vh;overflow-y:auto}
 .lin{display:flex;gap:6px}
 #aviso{position:sticky;bottom:8px;background:#fff;color:#900;border-radius:12px;padding:12px;font-weight:700;display:none}
@@ -74,7 +75,7 @@ function comprimir(file,max){return new Promise((ok,no)=>{const i=new Image(),u=
 
 function ir(t){
  tab=t;clearInterval(timer);pararAudio();par=null;
- $('nav').innerHTML=['inicio:INÍCIO','perfis:PERFIS','chat:CHAT','admin:ADMIN'].map(x=>{const[k,n]=x.split(':');return`<button class="${k==t?'on':''}" onclick="ir('${k}')">${n}</button>`}).join('');
+ $('nav').innerHTML=['inicio:INÍCIO','perfis:PERFIS','chat:CHAT','admin:ADMIN'].filter(x=>!x.startsWith('admin')||ADM||location.hash=='#admin').map(x=>{const[k,n]=x.split(':');return`<button class="${k==t?'on':''}" onclick="ir('${k}')">${n}</button>`}).join('');
  $('selo').innerHTML=ADM?'<span class="tag verde">Admin • acesso total</span>':'';
  $('m').innerHTML='<p>A carregar…</p>';
  run({inicio,perfis,chat,admin}[t])}
@@ -136,7 +137,7 @@ async function perfis(){
  mostrar()}
 function mostrar(){
  const p=$('fp').value,b=$('fb').value.toLowerCase();
- $('ps').innerHTML=lista.filter(x=>(!p||x.provincia==p)&&String(x.bairro||'').toLowerCase().includes(b)).map(x=>`<div class="c"><img loading="lazy" src="${esc(x.foto||x.mini)}" alt="Foto de ${esc(x.nome)}"><h3>${esc(x.nome)}, ${esc(x.idade)}</h3><div>${esc(x.bairro)} • ${esc(x.provincia)}</div><p>${esc(x.bio)}</p>${ADM?'':x.match?`<button class="verde" onclick="abrir('${esc(x.id)}')">É match! Conversar</button>`:`<button class="verm" ${x.gostei?'disabled':''} onclick="gostar('${esc(x.id)}',this)">${x.gostei?'Like enviado':'❤️ Like'}</button>`}${ADM?'':`<button class="cont" onclick="denunciar('${esc(x.id)}')">Denunciar</button>`}</div>`).join('')||'<p>Ainda não há perfis aqui. Experimenta outro filtro.</p>'}
+ $('ps').innerHTML=lista.filter(x=>(!p||x.provincia==p)&&String(x.bairro||'').toLowerCase().includes(b)).map(x=>`<div class="c"><div class="lin" style="flex-wrap:wrap;align-items:center"><img class="av" loading="lazy" src="${esc(x.foto||x.mini)}" alt="Foto de ${esc(x.nome)}" onclick="this.classList.toggle('grande')"><div><b>${esc(x.nome)}, ${esc(x.idade)}</b><br>${esc(x.bairro)} • ${esc(x.provincia)}<br><small>${esc(x.bio)}</small></div></div>${ADM?'':`<div class="lin">${x.match?`<button class="verde" onclick="abrir('${esc(x.id)}')">É match! Conversar</button>`:`<button class="verm" ${x.gostei?'disabled':''} onclick="gostar('${esc(x.id)}',this)">${x.gostei?'Like enviado':'❤️ Like'}</button>`}<button class="cont" onclick="denunciar('${esc(x.id)}')">Denunciar</button></div>`}</div>`).join('')||'<p>Ainda não há perfis aqui. Experimenta outro filtro.</p>'}
 function gostar(id,b){run(async()=>{const r=await cz('like',{para:id}),x=lista.find(y=>y.id==id);x.gostei=true;x.match=r.match;mostrar();if(r.match){aviso('É match! ❤️');abrir(id)}},b)}
 
 async function chat(){
@@ -151,7 +152,7 @@ function abrir(id){
  atualizar();timer=setInterval(atualizar,4000)}
 function atualizar(){run(async()=>{const id=par;if(!id)return;const r=await cz('msgs',{para:id});if(id!=par)return;
  const s=JSON.stringify(r);if(s==ultimo)return;ultimo=s;
- const bx=$('box');bx.innerHTML=r.map(m=>`<div class="msg ${m.minha?'eu':''}">${m.tipo=='foto'?`<img src="${esc(m.txt)}" alt="Foto">`:m.tipo=='audio'?`<audio controls preload="metadata" src="${esc(m.txt)}"></audio>`:esc(m.txt)}</div>`).join('')||'Diz olá 👋';bx.scrollTop=bx.scrollHeight})}
+ const bx=$('box');bx.innerHTML=r.map(m=>`<div class="msg ${m.minha?'eu':''}">${m.tipo=='expirado'?'<i>Ficheiro expirado (24 h)</i>':m.tipo=='foto'?`<img src="${esc(m.txt)}" alt="Foto">`:m.tipo=='audio'?`<audio controls preload="metadata" src="${esc(m.txt)}"></audio>`:esc(m.txt)}</div>`).join('')||'Diz olá 👋';bx.scrollTop=bx.scrollHeight})}
 async function enviar(tipo,txt,para){await cz('enviar',{para,tipo,txt});atualizar()}
 function jogoChat(b){run(async()=>{await enviar('texto','🎲 '+sorte([...QUIZ,...VERD,...DES.map(d=>'Desafio: '+d)]),par)},b)}
 function enviarTexto(b){run(async()=>{const i=$('txt'),t=i.value.trim();if(!t)return;await enviar('texto',t,par);i.value=''},b)}
@@ -165,13 +166,14 @@ function audio(){run(async()=>{
  r.ondataavailable=e=>partes.push(e.data);
  r.onstop=()=>{s.getTracks().forEach(t=>t.stop());rec=null;if($('mic'))$('mic').textContent='🎤 Áudio';if(r.cancelado)return;
   run(async()=>{const b=new Blob(partes,{type:r.mimeType||tipo});await enviar('audio',await subir(b,b.type.includes('mp4')?'m4a':'webm'),p)})};
- r.start();rec=r;$('mic').textContent='⏹ Parar e enviar';setTimeout(()=>{if(r.state=='recording')r.stop()},60000)})}
+ r.start();rec=r;$('mic').textContent='⏹ Parar e enviar';setTimeout(()=>{if(r.state=='recording')r.stop()},30000)})}
 function pararAudio(){if(rec){rec.cancelado=true;rec.stop();rec=null}}
 
 async function admin(){
  if(!ADM){$('m').innerHTML=`<div class="c"><h2>Admin</h2><input id="ap" type="password" inputmode="numeric" placeholder="PIN do Admin"><button class="verm" onclick="entrarAdmin(this)">Entrar</button></div>`;return}
  const r=await rpc('listar_pendentes',{pin:ADM});if(tab!='admin')return;
  $('m').innerHTML=`<div class="c">Utilizadores: <b>${r.total}</b> • Vagas livres: <b>${500-r.total}</b></div><button onclick="ir('admin')">Atualizar</button><h3>Pagamentos pendentes</h3>${r.pend.map(p=>`<div class="c"><b>${esc(p.nome)}</b><br>${esc(p.metodo)} • ${esc(p.numero)}<div class="num">${esc(p.codigo)}</div><div class="lin"><button class="verde" onclick="decidir('${esc(p.id)}',true,this)">Aprovar</button><button class="verm" onclick="decidir('${esc(p.id)}',false,this)">Recusar</button></div></div>`).join('')||'<p>Nada pendente.</p>'}<h3>Utilizadores</h3>${r.perfis.map(u=>`<div class="c"><b>${esc(u.nome)}</b> • ${esc(u.telefone)}${u.bloqueado?' • BLOQUEADO':''}<div class="lin"><button onclick="novoPin('${esc(u.id)}')">Novo PIN</button><button onclick="gerir('bloquear','${esc(u.id)}',this)">${u.bloqueado?'Desbloquear':'Bloquear'}</button><button class="verm" onclick="gerir('apagar','${esc(u.id)}',this)">Apagar</button></div></div>`).join('')}<button onclick="ADM='';ir('inicio')">Sair do Admin</button>`;
+ run(limpar);
  const q=await cz2('denuncias');if(tab!='admin')return;
  $('m').insertAdjacentHTML('afterbegin','<h3>Denúncias</h3>'+(q.map(u=>`<div class="c"><b>${esc(u.nome)}</b> (${u.lista.length})<br>${u.lista.map(z=>esc(z.motivo)).join('<br>')}</div>`).join('')||'<p>Sem denúncias.</p>'))}
 function entrarAdmin(b){run(async()=>{const pin=$('ap').value;await rpc('listar_pendentes',{pin});ADM=pin;ir('admin')},b)}
@@ -190,7 +192,11 @@ function editar(){$('m').innerHTML=`<div class="c"><h2>Meu perfil</h2><p>Preench
 function guardarEdicao(b){run(async()=>{const d={provincia:$('eprov').value,bairro:$('ebairro').value.trim(),bio:$('ebio').value.trim()},f=$('efoto').files[0];
  if(f){d.foto=await subir(await comprimir(f,800),'jpg');d.mini=await subir(await comprimir(f,300),'jpg')}
  await cz2('editar',d);aviso('Perfil atualizado');ir('perfis')},b)}
-ir('inicio');
+async function limpar(){const n=await rpc('cz_limpar',{pin:ADM});if(!n.length)return;
+ await ler(await fetch(U+'/storage/v1/object/fotos',{method:'DELETE',headers:{apikey:K,'Content-Type':'application/json'},body:JSON.stringify({prefixes:n})}));
+ aviso(n.length+' ficheiros com mais de 24 h apagados')}
+onhashchange=()=>ir(location.hash=='#admin'?'admin':'inicio');
+ir(location.hash=='#admin'?'admin':'inicio');
 </script>
 </body>
 </html>
