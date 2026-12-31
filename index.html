@@ -91,7 +91,7 @@ const QUIZ=['Praia ou cinema?','Matapa ou frango grelhado?','Manhã ou noite?','
 const VERD=['Qual foi o teu primeiro crush?','O que te faz sorrir?','Já mandaste mensagem à pessoa errada?','Qual é o teu maior medo num encontro?'];
 const DES=['Canta um refrão.','Faz um elogio sincero.','Imita alguém famoso.','Conta uma piada.','Dança 15 segundos.'];
 const sorte=a=>a[Math.floor(Math.random()*a.length)];
-function jogos(){$('m').innerHTML=`<h2>Jogar a dois</h2><button class="verm" onclick="jogar(QUIZ,'Quiz a Dois: respondam os dois e comparem')">Quiz a Dois</button><button class="verde" onclick="jogar(VERD,'Verdade')">Verdade</button><button class="ama" onclick="jogar(DES,'Desafio')">Desafio</button><div id="jg"></div>`}
+function jogos(){$('m').innerHTML=`<h2>Jogar a dois</h2><p>Para responder à distância, abre o CHAT com o teu match e toca em 🎲 Jogo.</p><button class="verm" onclick="jogar(QUIZ,'Quiz a Dois: respondam os dois e comparem')">Quiz a Dois</button><button class="verde" onclick="jogar(VERD,'Verdade')">Verdade</button><button class="ama" onclick="jogar(DES,'Desafio')">Desafio</button><div id="jg"></div>`}
 function jogar(a,t){$('jg').innerHTML=`<div class="c"><b>${t}</b><p style="font-size:22px">${sorte(a)}</p></div>`}
 
 const opts=(v)=>PROV.map(p=>`<option ${p==v?'selected':''}>${p}</option>`).join('');
@@ -106,7 +106,7 @@ function criar(b){run(async()=>{
  if(!v('nome')||!v('bairro')||!v('sexo')||!f)throw Error('Preenche nome, sexo, bairro e foto');
  if(!/^8\d{8}$/.test(tel)||!/^\d{4}$/.test(pin))throw Error('Telefone (9 dígitos) ou PIN (4 dígitos) inválido');
  const foto=await subir(await comprimir(f,800),'jpg'),mini=await subir(await comprimir(f,300),'jpg');
- eu=await rpc('guardar_perfil',{d:{nome:v('nome'),idade:+v('idade'),sexo:v('sexo'),provincia:v('prov'),bairro:v('bairro'),bio:v('bio'),foto,mini,telefone:tel,pin}});
+ eu=await rpc('guardar_perfil',{d:{nome:v('nome'),idade:+v('idade'),sexo:v('sexo'),provincia:v('prov'),bairro:v('bairro'),bio:v('bio'),foto,mini,telefone:tel,pin,disp:dispositivo()}});
  S={tel,pin};guardarSessao();ir('perfis')},b)}
 
 async function acesso(){
@@ -132,11 +132,11 @@ function pagar(b){run(async()=>{const codigo=$('cod').value.replace(/\s/g,'').to
 async function perfis(){
  if(!await acesso())return;
  const r=await cz('perfis');if(tab!='perfis')return;lista=r;
- $('m').innerHTML=`<select id="fp" onchange="mostrar()"><option value="">Todas as províncias</option>${opts()}</select><input id="fb" placeholder="Filtrar por bairro" oninput="mostrar()"><div id="ps"></div>${ADM?'':'<button onclick="jogos()">Jogar Agora</button><button onclick="sair()">Sair</button>'}`;
+ $('m').innerHTML=`<select id="fp" onchange="mostrar()"><option value="">Todas as províncias</option>${opts()}</select><input id="fb" placeholder="Filtrar por bairro" oninput="mostrar()"><div id="ps"></div>${ADM?'':'<button onclick="editar()">Meu perfil</button><button onclick="jogos()">Jogar Agora</button><button onclick="sair()">Sair</button>'}`;
  mostrar()}
 function mostrar(){
  const p=$('fp').value,b=$('fb').value.toLowerCase();
- $('ps').innerHTML=lista.filter(x=>(!p||x.provincia==p)&&String(x.bairro||'').toLowerCase().includes(b)).map(x=>`<div class="c"><img loading="lazy" src="${esc(x.mini||x.foto)}" alt="Foto de ${esc(x.nome)}"><h3>${esc(x.nome)}, ${esc(x.idade)}</h3><div>${esc(x.bairro)} • ${esc(x.provincia)}</div><p>${esc(x.bio)}</p>${ADM?'':x.match?`<button class="verde" onclick="abrir('${esc(x.id)}')">É match! Conversar</button>`:`<button class="verm" ${x.gostei?'disabled':''} onclick="gostar('${esc(x.id)}',this)">${x.gostei?'Like enviado':'❤️ Like'}</button>`}</div>`).join('')||'<p>Ainda não há perfis aqui. Experimenta outro filtro.</p>'}
+ $('ps').innerHTML=lista.filter(x=>(!p||x.provincia==p)&&String(x.bairro||'').toLowerCase().includes(b)).map(x=>`<div class="c"><img loading="lazy" src="${esc(x.foto||x.mini)}" alt="Foto de ${esc(x.nome)}"><h3>${esc(x.nome)}, ${esc(x.idade)}</h3><div>${esc(x.bairro)} • ${esc(x.provincia)}</div><p>${esc(x.bio)}</p>${ADM?'':x.match?`<button class="verde" onclick="abrir('${esc(x.id)}')">É match! Conversar</button>`:`<button class="verm" ${x.gostei?'disabled':''} onclick="gostar('${esc(x.id)}',this)">${x.gostei?'Like enviado':'❤️ Like'}</button>`}${ADM?'':`<button class="cont" onclick="denunciar('${esc(x.id)}')">Denunciar</button>`}</div>`).join('')||'<p>Ainda não há perfis aqui. Experimenta outro filtro.</p>'}
 function gostar(id,b){run(async()=>{const r=await cz('like',{para:id}),x=lista.find(y=>y.id==id);x.gostei=true;x.match=r.match;mostrar();if(r.match){aviso('É match! ❤️');abrir(id)}},b)}
 
 async function chat(){
@@ -147,12 +147,13 @@ async function chat(){
 function abrir(id){
  if(tab!='chat')ir('chat');clearInterval(timer);par=id;ultimo='';
  const x=lista.find(y=>y.id==id);
- $('m').innerHTML=`<button onclick="ir('chat')">← Voltar</button><h3>${esc(x&&x.nome)}</h3><div id="box">A carregar…</div><div class="lin"><input id="txt" placeholder="Mensagem" maxlength="500"><button class="verm" style="width:auto" onclick="enviarTexto(this)">Enviar</button></div><div class="lin"><button onclick="$('img').click()">📷 Foto</button><button id="mic" onclick="audio()">🎤 Áudio</button></div><input id="img" type="file" accept="image/*" hidden onchange="enviarFoto(this)">`;
+ $('m').innerHTML=`<button onclick="ir('chat')">← Voltar</button><button class="cont" onclick="denunciar(par)">Denunciar</button><h3>${esc(x&&x.nome)}</h3><div id="box">A carregar…</div><div class="lin"><input id="txt" placeholder="Mensagem" maxlength="500"><button class="verm" style="width:auto" onclick="enviarTexto(this)">Enviar</button></div><div class="lin"><button onclick="$('img').click()">📷 Foto</button><button id="mic" onclick="audio()">🎤 Áudio</button><button onclick="jogoChat(this)">🎲 Jogo</button></div><input id="img" type="file" accept="image/*" hidden onchange="enviarFoto(this)">`;
  atualizar();timer=setInterval(atualizar,4000)}
 function atualizar(){run(async()=>{const id=par;if(!id)return;const r=await cz('msgs',{para:id});if(id!=par)return;
  const s=JSON.stringify(r);if(s==ultimo)return;ultimo=s;
  const bx=$('box');bx.innerHTML=r.map(m=>`<div class="msg ${m.minha?'eu':''}">${m.tipo=='foto'?`<img src="${esc(m.txt)}" alt="Foto">`:m.tipo=='audio'?`<audio controls preload="metadata" src="${esc(m.txt)}"></audio>`:esc(m.txt)}</div>`).join('')||'Diz olá 👋';bx.scrollTop=bx.scrollHeight})}
 async function enviar(tipo,txt,para){await cz('enviar',{para,tipo,txt});atualizar()}
+function jogoChat(b){run(async()=>{await enviar('texto','🎲 '+sorte([...QUIZ,...VERD,...DES.map(d=>'Desafio: '+d)]),par)},b)}
 function enviarTexto(b){run(async()=>{const i=$('txt'),t=i.value.trim();if(!t)return;await enviar('texto',t,par);i.value=''},b)}
 function enviarFoto(i){run(async()=>{const f=i.files[0],p=par;if(!f)return;aviso('A enviar foto…');await enviar('foto',await subir(await comprimir(f,800),'jpg'),p);i.value=''})}
 function audio(){run(async()=>{
@@ -170,12 +171,25 @@ function pararAudio(){if(rec){rec.cancelado=true;rec.stop();rec=null}}
 async function admin(){
  if(!ADM){$('m').innerHTML=`<div class="c"><h2>Admin</h2><input id="ap" type="password" inputmode="numeric" placeholder="PIN do Admin"><button class="verm" onclick="entrarAdmin(this)">Entrar</button></div>`;return}
  const r=await rpc('listar_pendentes',{pin:ADM});if(tab!='admin')return;
- $('m').innerHTML=`<div class="c">Utilizadores: <b>${r.total}</b> • Vagas livres: <b>${500-r.total}</b></div><button onclick="ir('admin')">Atualizar</button><h3>Pagamentos pendentes</h3>${r.pend.map(p=>`<div class="c"><b>${esc(p.nome)}</b><br>${esc(p.metodo)} • ${esc(p.numero)}<div class="num">${esc(p.codigo)}</div><div class="lin"><button class="verde" onclick="decidir('${esc(p.id)}',true,this)">Aprovar</button><button class="verm" onclick="decidir('${esc(p.id)}',false,this)">Recusar</button></div></div>`).join('')||'<p>Nada pendente.</p>'}<h3>Utilizadores</h3>${r.perfis.map(u=>`<div class="c"><b>${esc(u.nome)}</b> • ${esc(u.telefone)}${u.bloqueado?' • BLOQUEADO':''}<div class="lin"><button onclick="gerir('bloquear','${esc(u.id)}',this)">${u.bloqueado?'Desbloquear':'Bloquear'}</button><button class="verm" onclick="gerir('apagar','${esc(u.id)}',this)">Apagar</button></div></div>`).join('')}<button onclick="ADM='';ir('inicio')">Sair do Admin</button>`}
+ $('m').innerHTML=`<div class="c">Utilizadores: <b>${r.total}</b> • Vagas livres: <b>${500-r.total}</b></div><button onclick="ir('admin')">Atualizar</button><h3>Pagamentos pendentes</h3>${r.pend.map(p=>`<div class="c"><b>${esc(p.nome)}</b><br>${esc(p.metodo)} • ${esc(p.numero)}<div class="num">${esc(p.codigo)}</div><div class="lin"><button class="verde" onclick="decidir('${esc(p.id)}',true,this)">Aprovar</button><button class="verm" onclick="decidir('${esc(p.id)}',false,this)">Recusar</button></div></div>`).join('')||'<p>Nada pendente.</p>'}<h3>Utilizadores</h3>${r.perfis.map(u=>`<div class="c"><b>${esc(u.nome)}</b> • ${esc(u.telefone)}${u.bloqueado?' • BLOQUEADO':''}<div class="lin"><button onclick="novoPin('${esc(u.id)}')">Novo PIN</button><button onclick="gerir('bloquear','${esc(u.id)}',this)">${u.bloqueado?'Desbloquear':'Bloquear'}</button><button class="verm" onclick="gerir('apagar','${esc(u.id)}',this)">Apagar</button></div></div>`).join('')}<button onclick="ADM='';ir('inicio')">Sair do Admin</button>`;
+ const q=await cz2('denuncias');if(tab!='admin')return;
+ $('m').insertAdjacentHTML('afterbegin','<h3>Denúncias</h3>'+(q.map(u=>`<div class="c"><b>${esc(u.nome)}</b> (${u.lista.length})<br>${u.lista.map(z=>esc(z.motivo)).join('<br>')}</div>`).join('')||'<p>Sem denúncias.</p>'))}
 function entrarAdmin(b){run(async()=>{const pin=$('ap').value;await rpc('listar_pendentes',{pin});ADM=pin;ir('admin')},b)}
 function decidir(pid,ok,b){run(async()=>{await rpc('aprovar_pagamento',{pin:ADM,pid,ok});ir('admin')},b)}
 function gerir(a,id,b){
  if(a=='apagar'&&b.textContent=='Apagar'){b.textContent='Toca outra vez para apagar';return}
  run(async()=>{await cz(a,{id});ir('admin')},b)}
+const cz2=(acao,d={})=>rpc('cz2',{acao,tel:ADM?'':S.tel,pin:ADM||S.pin,d});
+function dispositivo(){let i='';try{i=localStorage.getItem('czd')||''}catch(e){}
+ if(!i){i=Date.now()+'-'+Math.random().toString(36).slice(2);try{localStorage.setItem('czd',i)}catch(e){}}return i}
+function denunciar(id){const motivo=prompt('Porque queres denunciar este perfil?');if(!motivo)return;
+ run(async()=>{await cz2('denunciar',{id,motivo});aviso('Denúncia enviada ao Admin. Obrigado.')})}
+function novoPin(id){const novo=prompt('Novo PIN de 4 dígitos para esta pessoa');if(!novo)return;
+ run(async()=>{await cz2('novopin',{id,novo});aviso('PIN alterado')})}
+function editar(){$('m').innerHTML=`<div class="c"><h2>Meu perfil</h2><p>Preenche só o que queres mudar.</p><select id="eprov"><option value="">Província</option>${opts()}</select><input id="ebairro" placeholder="Novo bairro" maxlength="40"><textarea id="ebio" placeholder="Novo texto sobre ti" maxlength="200"></textarea><label>Nova foto<input id="efoto" type="file" accept="image/*"></label><button class="ama" onclick="guardarEdicao(this)">Guardar</button><button onclick="ir('perfis')">Voltar</button></div>`}
+function guardarEdicao(b){run(async()=>{const d={provincia:$('eprov').value,bairro:$('ebairro').value.trim(),bio:$('ebio').value.trim()},f=$('efoto').files[0];
+ if(f){d.foto=await subir(await comprimir(f,800),'jpg');d.mini=await subir(await comprimir(f,300),'jpg')}
+ await cz2('editar',d);aviso('Perfil atualizado');ir('perfis')},b)}
 ir('inicio');
 </script>
 </body>
